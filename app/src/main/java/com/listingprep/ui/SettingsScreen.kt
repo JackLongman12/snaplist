@@ -101,11 +101,7 @@ import com.listingprep.data.Status
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
-    val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.importModel(uri)
-    }
     val context = LocalContext.current
-    val idle = state.busy == null
 
     Scaffold(
         topBar = {
@@ -127,10 +123,22 @@ internal fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit
         ) {
             StatusCards(state, vm)
 
-            ModelSection(state, vm, onImportFile = { modelPicker.launch(arrayOf("*/*")) })
+            Text("Phone's built-in AI", style = MaterialTheme.typography.titleMedium)
+            Text(
+                when (state.nano) {
+                    com.listingprep.ml.Nano.State.READY -> "Gemini Nano is ready. It writes on the phone's AI chip; nothing is uploaded."
+                    com.listingprep.ml.Nano.State.DOWNLOADING -> "Android is downloading Gemini Nano (it manages this itself)…"
+                    com.listingprep.ml.Nano.State.DOWNLOADABLE -> "This phone supports Gemini Nano; Android will download it."
+                    com.listingprep.ml.Nano.State.UNAVAILABLE -> "Gemini Nano isn't available on this phone (or Android hasn't enabled it yet). Use cloud writing below."
+                    null -> "Checking…"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = { vm.refreshNano(download = true) }) { Text("Check again") }
 
             HorizontalDivider()
-            PrivacySection(state, vm)
+            CloudSection(state, vm)
 
             HorizontalDivider()
             Text("AI writing style", style = MaterialTheme.typography.titleMedium)
@@ -157,64 +165,33 @@ internal fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            SettingSwitch(
-                title = "Write in the background",
-                detail = "After you take photos, the AI writes the new descriptions on its own. Leave the app if you like; " +
-                    "a notification says when they're ready.",
-                checked = state.settings.autoWrite,
-                onChange = { on -> vm.updateSettings { it.copy(autoWrite = on) } },
-            )
-            SettingSwitch(
-                title = "Look up barcodes online",
-                detail = "Only when the AI can't tell what an item is. Sends just the barcode number (not photos) over HTTPS " +
-                    "to upcitemdb.com, Open Food Facts or Open Library (books).",
-                checked = state.settings.onlineLookup,
-                onChange = { on -> vm.updateSettings { it.copy(onlineLookup = on) } },
-            )
-
             HorizontalDivider()
-            Text("Location", style = MaterialTheme.typography.titleMedium)
-            var picking by remember { mutableStateOf(false) }
-            OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(Regions.describe(state.settings), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Text(
-                "Sets the currency for prices and the spelling and units in descriptions.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (picking) LocationPicker(
-                onPicked = { loc ->
-                    picking = false
-                    vm.updateSettings { it.copy(region = loc.country, area = loc.area, areaName = loc.areaName, city = loc.city) }
+            Text("Listing defaults", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = state.settings.area,
+                onValueChange = { v -> vm.updateSettings { it.copy(area = v.take(100)) } },
+                label = { Text("Your area (optional)") },
+                placeholder = { Text("e.g. Glasgow") },
+                supportingText = {
+                    val region = remember(state.settings.region) { Regions.current(state.settings) }
+                    Text("For spelling and units in descriptions. Prices are in ${region.currency.ifBlank { "your local currency" }} (${region.name}).")
                 },
-                onDismiss = { picking = false },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
             )
-
-            HorizontalDivider()
-            Text("Phone's built-in AI", style = MaterialTheme.typography.titleMedium)
-            SettingSwitch(
-                title = "Use Gemini Nano when available",
-                detail = when (state.nano) {
-                    com.listingprep.ml.Nano.State.READY -> "Ready on this phone. Runs on the phone's AI chip, nothing is uploaded, no extra download."
-                    com.listingprep.ml.Nano.State.DOWNLOADING -> "Android is downloading it (it manages this itself)…"
-                    com.listingprep.ml.Nano.State.DOWNLOADABLE -> "This phone supports it; Android will download it when this is on."
-                    com.listingprep.ml.Nano.State.UNAVAILABLE -> "Not available on this phone (or Android hasn't enabled it yet). The 4.4 GB model is used instead."
-                    null -> "Checking…"
-                },
-                checked = state.settings.useNano,
-                onChange = { on -> vm.updateSettings { it.copy(useNano = on) }; if (on) vm.refreshNano(download = true) },
+            OutlinedTextField(
+                value = state.settings.footer,
+                onValueChange = { v -> vm.updateSettings { it.copy(footer = v) } },
+                label = { Text("Footer added to every description") },
+                minLines = 3,
+                modifier = Modifier.fillMaxWidth(),
             )
-            TextButton(onClick = { vm.refreshNano(download = state.settings.useNano) }) { Text("Check again") }
-
-            HorizontalDivider()
-            CloudSection(state, vm)
 
             HorizontalDivider()
             Text("Updates and crash reports", style = MaterialTheme.typography.titleMedium)
             SettingSwitch(
                 title = "Update automatically",
-                detail = "Checks this app's GitHub releases, downloads a new build and installs it when you leave the app. " +
+                detail = "Downloads new builds from this app's GitHub releases and installs them by itself when you leave the app. " +
                     "Only builds signed with the same key as this one are accepted.",
                 checked = state.settings.autoUpdate,
                 onChange = { on -> vm.updateSettings { it.copy(autoUpdate = on) } },
@@ -234,25 +211,48 @@ internal fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit
             }
 
             HorizontalDivider()
-            Text("Listing defaults", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
-                value = state.settings.footer,
-                onValueChange = { v -> vm.updateSettings { it.copy(footer = v) } },
-                label = { Text("Footer added to every description") },
-                minLines = 3,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text("Default condition for new items", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CONDITIONS.forEach { c ->
-                    FilterChip(
-                        selected = state.settings.defaultCondition == c,
-                        onClick = { vm.updateSettings { it.copy(defaultCondition = c) } },
-                        label = { Text(c) },
-                    )
-                }
-            }
+            PrivacySection(vm)
         }
+    }
+}
+
+/** What leaves the phone, and buttons to remove everything. */
+@Composable
+private fun PrivacySection(vm: AppViewModel) {
+    var confirmErase by remember { mutableStateOf(false) }
+
+    Text("Privacy", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Photos, items and AI writing stay on this phone unless you turn on cloud writing with Claude. " +
+            "The app only connects to GitHub (app updates), the crash-report relay and, when it's on, Claude " +
+            "(api.anthropic.com); everything else, including library telemetry, is blocked. Shared photos are " +
+            "re-saved without location or camera data.\n\n" +
+            "Android keeps photo copies in Pictures/ListingPrep after uninstall, so delete them first if you're removing the app.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    OutlinedButton(onClick = { vm.deleteAllSharedCopies() }, modifier = Modifier.fillMaxWidth()) {
+        Text("Delete shared photo copies")
+    }
+    OutlinedButton(onClick = { confirmErase = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("Erase everything (before uninstalling)")
+    }
+
+    if (confirmErase) {
+        AlertDialog(
+            onDismissRequest = { confirmErase = false },
+            title = { Text("Erase everything?") },
+            text = {
+                Text(
+                    "Deletes all items, photo copies in Pictures/ListingPrep, your Anthropic API key and settings. " +
+                        "Your original photos are not touched. This can't be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmErase = false; vm.eraseEverything() }) { Text("Erase") }
+            },
+            dismissButton = { TextButton(onClick = { confirmErase = false }) { Text("Cancel") } },
+        )
     }
 }
 

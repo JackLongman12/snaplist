@@ -1,6 +1,4 @@
-import java.net.URI
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -62,7 +60,6 @@ android {
         // Lets Compose skip redrawing list rows whose item didn't change.
         stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("compose-stability.conf"))
     }
-    androidResources { noCompress += "tflite" }
     packaging {
         jniLibs { pickFirsts += "**/libc++_shared.so" }
         // License and manifest files that several libraries (Jackson, the Claude SDK) all ship.
@@ -72,42 +69,6 @@ android {
         }
     }
 }
-
-// Small on-device models bundled into the app, fetched once from Google's MediaPipe bucket.
-// Pinned SHA-256 so a tampered or swapped file fails the build instead of shipping.
-//  - mobilenet_v3_small (~4 MB): image embeddings to group photos by item.
-//  - magic_touch (~6 MB): tap-to-select object segmentation for background removal.
-val bundledModels = mapOf(
-    "mobilenet_v3_small.tflite" to (
-        "https://storage.googleapis.com/mediapipe-models/image_embedder/mobilenet_v3_small/float32/1/mobilenet_v3_small.tflite" to
-            "bbbb4c51a55a53905af1daec995ca1aae355046f8839bb8c9f5ce9271394bc40"
-        ),
-    "magic_touch.tflite" to (
-        "https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite" to
-            "e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25"
-        ),
-)
-fun sha256Of(f: File): String =
-    MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
-val downloadEmbedderModel by tasks.registering {
-    bundledModels.keys.forEach { outputs.file(file("src/main/assets/$it")) }
-    doLast {
-        bundledModels.forEach { (name, source) ->
-            val (url, sha) = source
-            val model = file("src/main/assets/$name")
-            if (!model.exists()) {
-                model.parentFile.mkdirs()
-                URI(url).toURL().openStream().use { input -> model.outputStream().use { input.copyTo(it) } }
-            }
-            val actual = sha256Of(model)
-            if (actual != sha) {
-                model.delete()
-                throw GradleException("$name checksum mismatch: $actual")
-            }
-        }
-    }
-}
-tasks.named("preBuild") { dependsOn(downloadEmbedderModel) }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
@@ -131,9 +92,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
 
-    // On-device ML: photo grouping, text reading, and the Gemma 3n language model.
-    implementation("com.google.mediapipe:tasks-vision:0.10.29")
-    implementation("com.google.mediapipe:tasks-genai:0.10.35")
+    // On-device ML: text and barcode reading, and the phone's built-in Gemini Nano.
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:barcode-scanning:17.3.0") // barcodes and QR codes, model bundled
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta5") // the phone's built-in Gemini Nano (AICore)

@@ -98,7 +98,6 @@ import com.listingprep.data.Status
 
 private const val SETTINGS = "__settings__"
 private const val CAMERA = "__camera__"
-private const val REVIEW = "__review__"
 private const val RESHOOT = "__reshoot__"
 
 @Composable
@@ -109,7 +108,6 @@ fun App(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     var screen by rememberSaveable { mutableStateOf<String?>(null) }
-    var reviewIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     // Photo being re-shot: item id and photo position; the camera returns to that item.
     var reshootId by rememberSaveable { mutableStateOf<String?>(null) }
     var reshootIndex by rememberSaveable { mutableStateOf(0) }
@@ -134,20 +132,15 @@ fun App(
 
     Box(Modifier.fillMaxSize()) {
     when (val current = screen) {
-        null -> ItemListScreen(state, vm, onOpen = { screen = it }, onSettings = { screen = SETTINGS }, onCamera = { vm.cameraOpened(); screen = CAMERA })
+        null -> ItemListScreen(state, vm, onOpen = { screen = it }, onSettings = { screen = SETTINGS }, onCamera = { screen = CAMERA })
         CAMERA -> CameraScreen(onFinish = { groups ->
             val ids = vm.addCameraItems(groups)
-            if (state.settings.autoWrite &&
+            if (ids.isNotEmpty() &&
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
-            reviewIds = ids
-            screen = if (ids.isEmpty()) null else REVIEW
+            screen = null
+            if (ids.isNotEmpty()) vm.autoWrite()
         })
-        REVIEW -> BackgroundReviewScreen(
-            items = state.items.filter { it.id in reviewIds },
-            vm = vm,
-            onDone = { screen = null; reviewIds = emptyList(); vm.autoWrite() },
-        )
         SETTINGS -> SettingsScreen(state, vm, onBack = { screen = null })
         RESHOOT -> CameraScreen(single = true, onFinish = { groups ->
             val id = reshootId
@@ -158,7 +151,7 @@ fun App(
             val item = state.items.find { it.id == current }
             if (item == null) LaunchedEffect(current) { screen = null }
             else ItemScreen(item, state, vm, onBack = { screen = null }, onReshoot = { i ->
-                reshootId = item.id; reshootIndex = i; vm.cameraOpened(); screen = RESHOOT
+                reshootId = item.id; reshootIndex = i; screen = RESHOOT
             })
         }
     }

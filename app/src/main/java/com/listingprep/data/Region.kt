@@ -7,10 +7,6 @@ import java.util.Locale
 data class Region(val code: String, val name: String, val currency: String, val symbol: String)
 
 object Regions {
-    val all: List<Region> by lazy {
-        Locale.getISOCountries().map(::of).sortedBy { it.name.lowercase() }
-    }
-
     fun of(code: String): Region {
         val locale = Locale("", code)
         val currency = runCatching { Currency.getInstance(locale) }.getOrNull()
@@ -22,12 +18,11 @@ object Regions {
         )
     }
 
-    /** The region in Settings, or the phone's own region if none was picked. */
-    /** "Glasgow, Scotland, Glasgow City, United Kingdom" style, smallest first. */
+    /** "Glasgow, United Kingdom": your area, then the country. */
     fun describe(settings: Settings): String =
-        listOf(settings.city.trim(), settings.areaName.split(", ").reversed().joinToString(", "), current(settings).name)
-            .filter { it.isNotBlank() }.joinToString(", ")
+        listOf(settings.area.trim(), current(settings).name).filter { it.isNotBlank() }.joinToString(", ")
 
+    /** The region picked in older builds, or the phone's own region. */
     fun current(settings: Settings): Region =
         of(settings.region.ifBlank { Locale.getDefault().country.takeIf { it.length == 2 } ?: "US" })
 }

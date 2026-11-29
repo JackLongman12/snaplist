@@ -135,8 +135,7 @@ internal fun StatusCards(state: UiState, vm: AppViewModel) {
 internal fun statusLabel(item: Item) = when {
     item.status == Status.SOLD -> "Sold"
     item.status == Status.POSTED -> "Posted"
-    item.checked -> "Checked ✓"
-    item.status == Status.READY -> "Needs your check"
+    item.status == Status.READY -> "Ready"
     else -> "Draft"
 }
 

@@ -50,29 +50,4 @@ object MediaInfo {
         }
         return if (bmp.config == Bitmap.Config.ARGB_8888) bmp else bmp.copy(Bitmap.Config.ARGB_8888, false)
     }
-
-    /** Variance of the Laplacian: higher means sharper. Used to pick the cover photo. */
-    fun sharpness(bmp: Bitmap): Double {
-        val w = bmp.width
-        val h = bmp.height
-        if (w < 3 || h < 3) return 0.0
-        val px = IntArray(w * h)
-        bmp.getPixels(px, 0, w, 0, 0, w, h)
-        val g = FloatArray(w * h) {
-            val c = px[it]
-            0.299f * ((c shr 16) and 0xff) + 0.587f * ((c shr 8) and 0xff) + 0.114f * (c and 0xff)
-        }
-        var sum = 0.0
-        var sumSq = 0.0
-        var n = 0
-        for (y in 1 until h - 1) for (x in 1 until w - 1) {
-            val i = y * w + x
-            val l = (g[i - 1] + g[i + 1] + g[i - w] + g[i + w] - 4 * g[i]).toDouble()
-            sum += l
-            sumSq += l * l
-            n++
-        }
-        val mean = sum / n
-        return sumSq / n - mean * mean
-    }
 }

@@ -41,5 +41,5 @@ body:
       label: Which AI writes your descriptions?
       options:
         - Gemini Nano (built into the phone)
-        - Downloaded Gemma 3n model
+        - Claude (cloud writing)
         - Not sure

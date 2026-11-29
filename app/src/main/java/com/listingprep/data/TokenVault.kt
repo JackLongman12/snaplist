@@ -10,7 +10,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Encrypts small secrets (the Hugging Face token) with an AES-256-GCM key that lives in
+ * Encrypts small secrets (the Anthropic API key) with an AES-256-GCM key that lives in
  * the Android Keystore, so the key itself can't be read out of the app's files.
  */
 object TokenVault {

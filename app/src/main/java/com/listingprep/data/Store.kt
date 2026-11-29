@@ -26,46 +26,28 @@ class Store(context: Context) {
 
     fun loadSettings() = Settings(
         footer = prefs.getString("footer", null) ?: Settings().footer,
-        defaultCondition = prefs.getString("defaultCondition", null) ?: Settings().defaultCondition,
         writingStyle = prefs.getString("writingStyle", null) ?: "",
-        onlineLookup = prefs.getBoolean("onlineLookup", true),
-        autoWrite = prefs.getBoolean("autoWrite", true),
         autoUpdate = prefs.getBoolean("autoUpdate", true),
         crashReports = prefs.getBoolean("crashReports", true),
-        useNano = prefs.getBoolean("useNano", true),
         cloudWriting = prefs.getBoolean("cloudWriting2", false),
         region = prefs.getString("region", null) ?: "",
-        city = prefs.getString("city", null) ?: "",
-        area = prefs.getString("area", null) ?: "",
-        areaName = prefs.getString("areaName", null) ?: "",
+        // Older builds had a city plus a picked state/province; they become one typed area.
+        area = prefs.getString("place", null)
+            ?: listOf(prefs.getString("city", null).orEmpty(), prefs.getString("areaName", null).orEmpty().substringAfterLast(", "))
+                .filter { it.isNotBlank() }.distinct().joinToString(", "),
     )
 
     fun saveSettings(s: Settings) {
         prefs.edit()
             .putString("footer", s.footer)
-            .putString("defaultCondition", s.defaultCondition)
             .putString("writingStyle", s.writingStyle)
-            .putBoolean("onlineLookup", s.onlineLookup)
-            .putBoolean("autoWrite", s.autoWrite)
             .putBoolean("autoUpdate", s.autoUpdate)
             .putBoolean("crashReports", s.crashReports)
-            .putBoolean("useNano", s.useNano)
             .putBoolean("cloudWriting2", s.cloudWriting)
             .putString("region", s.region)
-            .putString("city", s.city)
-            .putString("area", s.area)
-            .putString("areaName", s.areaName)
+            .putString("place", s.area)
             .apply()
     }
-
-    /** Stored encrypted with a Keystore key (see [TokenVault]). */
-    var hfToken: String?
-        get() = prefs.getString("hfTokenEnc", null)?.let(TokenVault::decrypt)
-        set(v) {
-            prefs.edit().apply {
-                if (v.isNullOrBlank()) remove("hfTokenEnc") else putString("hfTokenEnc", TokenVault.encrypt(v))
-            }.apply()
-        }
 
     /** Anthropic API key for cloud writing with Claude, encrypted with a Keystore key (see [TokenVault]). */
     var claudeKey: String?
@@ -81,14 +63,18 @@ class Store(context: Context) {
         prefs.edit().apply { remove("geminiKeyEnc"); remove("ebayIdEnc"); remove("ebaySecretEnc") }.apply()
     }
 
-    /** Build the user last opened, and the notes of the update being installed, for the "Updated" pop-up. */
-    /** Cloud writing was removed; deletes the keys older builds saved for it. */
-    fun clearOldProviderKeys() {
+    /** Deletes settings and keys older builds saved for features that are gone. */
+    fun clearOldSettings() {
         prefs.edit().apply {
             listOf("github", "openrouter", "groq", "mistral").forEach { remove("key_$it") }
-            remove("cloudWriting"); remove("writingProvider"); remove("writingModel"); remove("listingInBrowser")
+            listOf(
+                "cloudWriting", "writingProvider", "writingModel", "listingInBrowser", "hfTokenEnc", "modelDownloadId",
+                "defaultCondition", "onlineLookup", "autoWrite", "useNano", "city", "area", "areaName",
+            ).forEach { remove(it) }
         }.apply()
     }
+
+    /** Build the user last opened, and the notes of the update being installed, for the "Updated" pop-up. */
 
     var lastSeenBuild: Long
         get() = prefs.getLong("lastSeenBuild", 0L)
@@ -108,10 +94,6 @@ class Store(context: Context) {
         get() = prefs.getLong("lastUpdateCheck", 0L)
         set(v) { prefs.edit().putLong("lastUpdateCheck", v).apply() }
 
-    var modelDownloadId: Long
-        get() = prefs.getLong("modelDownloadId", -1L)
-        set(v) { prefs.edit().putLong("modelDownloadId", v).apply() }
-
     private fun Item.toJson() = JSONObject().apply {
         put("id", id)
         put("title", title)
@@ -121,10 +103,8 @@ class Store(context: Context) {
         put("notes", notes)
         put("status", status.name)
         put("createdAt", createdAt)
-        put("checked", checked)
         put("exportedUris", JSONArray().apply { exportedUris.forEach { put(it) } })
         put("codes", JSONArray().apply { codes.forEach { put(it) } })
-        put("product", product)
         put("identity", identity)
         put("unsure", unsure)
         put("photos", JSONArray().apply {
@@ -132,8 +112,6 @@ class Store(context: Context) {
                 put(JSONObject().apply {
                     put("uri", p.uri)
                     put("takenAt", p.takenAt)
-                    put("sharpness", p.sharpness)
-                    p.cutout?.let { put("cutout", it) }
                 })
             }
         })
@@ -145,7 +123,7 @@ class Store(context: Context) {
             id = getString("id"),
             photos = (0 until ps.length()).map {
                 val p = ps.getJSONObject(it)
-                Photo(p.getString("uri"), p.optLong("takenAt"), p.optDouble("sharpness", 0.0), p.optString("cutout").ifBlank { null })
+                Photo(p.getString("uri"), p.optLong("takenAt"))
             },
             title = optString("title"),
             description = optString("description"),
@@ -154,9 +132,7 @@ class Store(context: Context) {
             notes = optString("notes"),
             status = runCatching { Status.valueOf(optString("status")) }.getOrDefault(Status.DRAFT),
             createdAt = optLong("createdAt"),
-            checked = optBoolean("checked", false),
             exportedUris = optJSONArray("exportedUris")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),
-            product = optString("product"),
             identity = optString("identity"),
             unsure = optBoolean("unsure", false),
             codes = optJSONArray("codes")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty(),

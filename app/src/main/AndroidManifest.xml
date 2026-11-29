@@ -8,19 +8,16 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
-    <!-- AI model download: resumable, survives leaving the app, waits for Wi-Fi. -->
+    <!-- App updates, crash reports and (only if you turn it on) Claude. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.WAKE_LOCK" />
-
-    <!-- Keeps the few-times-a-day update check scheduled after the phone restarts. -->
 
     <!-- "Descriptions ready" notification after background writing. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Installs new builds of this app from its GitHub releases (same signing key only). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lets those updates install silently, with no "Update this app?" prompt each time. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- Built-in camera. Photos stay inside the app; no location is recorded. -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -38,8 +35,8 @@
 
     <!--
       hasFragileUserData: when you uninstall, Android offers a "Keep app data" box. Tick it
-      and the 4.4 GB AI model (and your items) are still there after reinstalling.
-      Unticked (the default), uninstall deletes everything as before.
+      and your items are still there after reinstalling. Unticked (the default), uninstall
+      deletes everything as before.
     -->
     <application
         android:name=".ListingPrepApp"
@@ -53,11 +50,6 @@
         android:label="Snaplist"
         android:largeHeap="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-
-        <!-- Lets MediaPipe run the language model on the GPU. -->
-        <uses-native-library android:name="libOpenCL.so" android:required="false" />
-        <uses-native-library android:name="libOpenCL-car.so" android:required="false" />
-        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false" />
 
         <activity
             android:name=".MainActivity"
@@ -89,13 +81,8 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps the on-device AI writing listing descriptions the user started while they switch apps" />
+                android:value="Keeps the AI writing listing descriptions the user started while they switch apps" />
         </service>
-
-        <service
-            android:name=".ml.ModelDownloadService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
 
     </application>
 </manifest>

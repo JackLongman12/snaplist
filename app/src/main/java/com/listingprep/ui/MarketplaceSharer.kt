@@ -59,7 +59,7 @@ fun rememberMarketplaceSharer(vm: AppViewModel, settings: Settings): (Item) -> U
     return remember(vm) {
         { item: Item ->
             if (!item.readyToShare()) {
-                Toast.makeText(context, "Check the item and fill in the title, price and description first.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Fill in the title, price and description first.", Toast.LENGTH_SHORT).show()
             } else if (!MarketplaceShare.canShowPanel(context)) {
                 askPermission = true
             } else {

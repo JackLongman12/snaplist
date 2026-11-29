@@ -102,24 +102,9 @@ import com.listingprep.data.Status
 @Composable
 internal fun ItemScreen(item: Item, state: UiState, vm: AppViewModel, onBack: () -> Unit, onReshoot: (Int) -> Unit = {}) {
     val idle = state.busy == null
-    val index = state.items.indexOfFirst { it.id == item.id }
     val share = rememberMarketplaceSharer(vm, state.settings)
     val deleter = rememberItemDeleter(vm)
-    var editBackground by remember { mutableStateOf<Int?>(null) }
-    var confirmRefresh by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf<Int?>(null) }
-    if (confirmRefresh) AlertDialog(
-        onDismissRequest = { confirmRefresh = false },
-        title = { Text("Refresh this item?") },
-        text = {
-            Text(
-                "Reads the photos again (text, barcodes) and writes a new title and description. " +
-                    "Your current title and description will be replaced."
-            )
-        },
-        confirmButton = { TextButton(onClick = { confirmRefresh = false; vm.refreshItem(item.id) }) { Text("Refresh") } },
-        dismissButton = { TextButton(onClick = { confirmRefresh = false }) { Text("Cancel") } },
-    )
 
     Scaffold(
         topBar = {
@@ -129,9 +114,6 @@ internal fun ItemScreen(item: Item, state: UiState, vm: AppViewModel, onBack: ()
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
-                    IconButton(onClick = { confirmRefresh = true }, enabled = idle && state.canWrite) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Refresh everything for this item")
-                    }
                     IconButton(onClick = { deleter(listOf(item.id)) }) { Icon(Icons.Default.Delete, contentDescription = "Delete item") }
                 },
             )
@@ -155,24 +137,10 @@ internal fun ItemScreen(item: Item, state: UiState, vm: AppViewModel, onBack: ()
                         photo = photo,
                         index = i,
                         enabled = idle,
-                        hasPrevious = index > 0,
-                        hasNext = index in 0 until state.items.lastIndex,
                         onCover = { vm.setCover(item.id, i) },
-                        onMove = { target -> vm.movePhoto(item.id, i, target) },
                         onRemove = { vm.removePhoto(item.id, i) },
                         onReshoot = { onReshoot(i) },
                         onView = { viewing = i },
-                        onRemoveBackground = { editBackground = i },
-                        onRestore = { vm.setCutout(item.id, i, null) },
-                    )
-                }
-            }
-            editBackground?.let { i ->
-                item.photos.getOrNull(i)?.let { photo ->
-                    BackgroundDialog(
-                        photo = photo,
-                        onSave = { file -> vm.setCutout(item.id, i, file); editBackground = null },
-                        onDismiss = { editBackground = null },
                     )
                 }
             }
@@ -187,13 +155,6 @@ internal fun ItemScreen(item: Item, state: UiState, vm: AppViewModel, onBack: ()
                 )
             } else {
                 item.codes.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            }
-            if (item.product.isNotBlank()) {
-                Text(
-                    "Found online: ${item.product}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             OutlinedButton(onClick = { vm.scanCodes(item.id) }, enabled = idle) {
                 Text(if (item.codes.isEmpty()) "Scan photos for codes" else "Scan again")
@@ -255,7 +216,7 @@ internal fun ItemScreen(item: Item, state: UiState, vm: AppViewModel, onBack: ()
             ) { Text("Write description") }
             if (!state.canWrite && item.description.isBlank()) {
                 Text(
-                    "Add the AI model in Settings to write descriptions.",
+                    AppViewModel.NO_AI,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -289,16 +250,9 @@ internal fun ItemScreen(item: Item, state: UiState, vm: AppViewModel, onBack: ()
                 modifier = Modifier.fillMaxWidth(),
             )
             if (item.description.isNotBlank() || item.title.isNotBlank()) {
-                var toneDialog by remember { mutableStateOf(false) }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (item.description.isNotBlank()) {
-                        TextButton(onClick = { toneDialog = true }, enabled = idle && state.canWrite) { Text("Rewrite in another tone") }
-                    }
-                    TextButton(onClick = { vm.clearDescription(item.id) }, enabled = state.generatingId != item.id) {
-                        Text("Delete text")
-                    }
+                TextButton(onClick = { vm.clearDescription(item.id) }, enabled = state.generatingId != item.id) {
+                    Text("Delete text")
                 }
-                if (toneDialog) ToneDialog(onPick = { tone -> toneDialog = false; vm.rewriteTone(item.id, tone) }, onDismiss = { toneDialog = false })
             }
             Text(
                 "Your listing defaults (condition, pickup, payment) are added at the end of the description.",
@@ -309,27 +263,6 @@ internal fun ItemScreen(item: Item, state: UiState, vm: AppViewModel, onBack: ()
             HorizontalDivider()
             Text("Post it", style = MaterialTheme.typography.titleSmall)
 
-            val missing = listOfNotNull(
-                "title".takeIf { item.title.isBlank() },
-                "price".takeIf { item.price.isBlank() },
-                "description".takeIf { item.description.isBlank() },
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Checked", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        if (missing.isEmpty()) "I've reviewed the photos and text."
-                        else "Add ${missing.joinToString(", ")} first.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = item.checked,
-                    onCheckedChange = { on -> vm.updateItem(item.id) { it.copy(checked = on) } },
-                    enabled = item.checked || missing.isEmpty(),
-                )
-            }
             Button(
                 onClick = { share(item) },
                 enabled = item.readyToShare(),
@@ -339,6 +272,17 @@ internal fun ItemScreen(item: Item, state: UiState, vm: AppViewModel, onBack: ()
                 Spacer(Modifier.width(8.dp))
                 Text("Share to Marketplace")
             }
+            val missing = listOfNotNull(
+                "photos".takeIf { item.photos.isEmpty() },
+                "a title".takeIf { item.title.isBlank() },
+                "a price".takeIf { item.price.isBlank() },
+                "a description".takeIf { item.description.isBlank() },
+            )
+            if (missing.isNotEmpty()) Text(
+                "Add ${missing.joinToString(", ")} to share.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(
                 "Saves the photos cover-first, copies the description, opens Facebook, and shows a " +
                     "floating panel with copy buttons for each field.",
@@ -359,9 +303,6 @@ internal fun ItemScreen(item: Item, state: UiState, vm: AppViewModel, onBack: ()
                     Text("Mark as posted")
                 }
             }
-            if (index in 0 until state.items.lastIndex) {
-                TextButton(onClick = { vm.mergeWithNext(item.id) }, enabled = idle) { Text("Merge with next item") }
-            }
         }
     }
 }
@@ -372,20 +313,15 @@ internal fun PhotoThumb(
     photo: Photo,
     index: Int,
     enabled: Boolean,
-    hasPrevious: Boolean,
-    hasNext: Boolean,
     onCover: () -> Unit,
-    onMove: (MoveTarget) -> Unit,
     onRemove: () -> Unit,
     onReshoot: () -> Unit,
-    onRemoveBackground: () -> Unit,
-    onRestore: () -> Unit,
     onView: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Box {
         AsyncImage(
-            model = Uri.parse(photo.shown),
+            model = Uri.parse(photo.uri),
             contentDescription = "Photo ${index + 1}",
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -417,47 +353,8 @@ internal fun PhotoThumb(
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             if (index != 0) DropdownMenuItem(text = { Text("Make cover") }, onClick = { menu = false; onCover() })
-            DropdownMenuItem(text = { Text("Move to a new item") }, onClick = { menu = false; onMove(MoveTarget.NEW) })
-            if (hasPrevious) DropdownMenuItem(text = { Text("Move to previous item") }, onClick = { menu = false; onMove(MoveTarget.PREVIOUS) })
-            if (hasNext) DropdownMenuItem(text = { Text("Move to next item") }, onClick = { menu = false; onMove(MoveTarget.NEXT) })
-            DropdownMenuItem(
-                text = { Text(if (photo.cutout == null) "Remove background" else "Redo background") },
-                onClick = { menu = false; onRemoveBackground() },
-            )
-            if (photo.cutout != null) DropdownMenuItem(text = { Text("Restore original background") }, onClick = { menu = false; onRestore() })
             DropdownMenuItem(text = { Text("Re-shoot this photo") }, onClick = { menu = false; onReshoot() })
             DropdownMenuItem(text = { Text("Remove from item") }, onClick = { menu = false; onRemove() })
         }
     }
-}
-
-
-/** Pick a tone (or describe your own) for "Rewrite in another tone". */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun ToneDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    var tone by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Rewrite in another tone") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Pick a tone or describe one, then tap Rewrite. Same facts, new wording; Undo brings the old text back.", style = MaterialTheme.typography.bodySmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    STYLE_PRESETS.filter { it.second.isNotBlank() }.forEach { (label, text) ->
-                        FilterChip(selected = tone == text, onClick = { tone = if (tone == text) "" else text }, label = { Text(label) })
-                    }
-                }
-                OutlinedTextField(
-                    value = tone,
-                    onValueChange = { tone = it.take(400) },
-                    label = { Text("Tone") },
-                    placeholder = { Text("e.g. enthusiastic, mention it's barely used") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = { onPick(tone) }, enabled = tone.isNotBlank()) { Text("Rewrite") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }

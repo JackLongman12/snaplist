@@ -10,7 +10,7 @@ import com.google.mlkit.genai.prompt.generateContentRequest
 
 /**
  * The phone's built-in AI: Google's Gemini Nano, run by Android (AICore) on the phone's AI chip.
- * Nothing is uploaded, and there's no 4.4 GB download for this app: Android manages the model.
+ * Nothing is uploaded, and there is no download for this app: Android manages the model.
  * Only on phones that support it (Galaxy S25 and newer, Pixel 9 and newer…).
  */
 object Nano {

@@ -10,7 +10,6 @@ import com.listingprep.data.stripDefaults
 import com.listingprep.data.withDefaults
 import com.listingprep.ml.Describer
 import com.listingprep.ml.Price
-import com.listingprep.ml.ProductLookup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -69,7 +68,7 @@ class RulesTest {
         // ---- garbage detector --------------------------------------------------
 
     @Test fun goodListingPasses() {
-        val l = Describer.Companion.Listing(
+        val l = Describer.Listing(
             "IKEA Markus office chair, black",
             "Comfortable high-back office chair with a mesh back and adjustable height.\n- Black mesh back\n- Tilt works",
             true,
@@ -78,17 +77,17 @@ class RulesTest {
     }
 
     @Test fun gibberishIsCaught() {
-        val l = Describer.Companion.Listing("Xqzt brrk", "zxcvbn qwrtpl mnbvcx lkjhgf zxcvbn qwrtpl mnbvcx lkjhgf ### @@@ ~~~ ^^^", true)
+        val l = Describer.Listing("Xqzt brrk", "zxcvbn qwrtpl mnbvcx lkjhgf zxcvbn qwrtpl mnbvcx lkjhgf ### @@@ ~~~ ^^^", true)
         assertTrue(Describer.looksBroken(l))
     }
 
     @Test fun repetitionLoopIsCaught() {
-        val l = Describer.Companion.Listing("Chair", "great chair great chair great chair great chair great chair great chair great chair", true)
+        val l = Describer.Listing("Chair", "great chair great chair great chair great chair great chair great chair great chair", true)
         assertTrue(Describer.looksBroken(l))
     }
 
     @Test fun emptyAnswerIsCaught() {
-        assertTrue(Describer.looksBroken(Describer.Companion.Listing("", "", true)))
+        assertTrue(Describer.looksBroken(Describer.Listing("", "", true)))
     }
 
     // ---- listing defaults --------------------------------------------------
@@ -113,34 +112,20 @@ class RulesTest {
     }
 
     @Test fun sharingDoesNotDuplicateDefaults() {
-        val item = Item(photos = listOf(Photo("file:///x.jpg", 0, 0.0)), description = withDefaults("Great lamp.", "Good", settings), condition = "Good")
+        val item = Item(photos = listOf(Photo("file:///x.jpg", 0)), description = withDefaults("Great lamp.", "Good", settings), condition = "Good")
         assertEquals(item.description, item.listingDescription(settings))
     }
 
     @Test fun sharingAddsDefaultsToOldItems() {
-        val item = Item(photos = listOf(Photo("file:///x.jpg", 0, 0.0)), description = "Great lamp.", condition = "Good")
+        val item = Item(photos = listOf(Photo("file:///x.jpg", 0)), description = "Great lamp.", condition = "Good")
         assertTrue(item.listingDescription(settings).endsWith("Pickup only. Cash or bank transfer."))
     }
 
-    @Test fun readyToShareNeedsCheckTitlePriceAndDescription() {
-        val base = Item(photos = listOf(Photo("file:///x.jpg", 0, 0.0)), title = "Lamp", description = "Nice lamp.", price = "20", status = Status.READY)
-        assertFalse(base.readyToShare())
-        assertTrue(base.copy(checked = true).readyToShare())
-        assertFalse(base.copy(checked = true, price = "").readyToShare())
-    }
-
-    // ---- barcodes ----------------------------------------------------------
-
-    @Test fun validBarcodeIsLookedUp() {
-        assertEquals("4006381333931", ProductLookup.retailCode(listOf("QR: https://example.com", "EAN-13: 4006381333931")))
-    }
-
-    @Test fun badCheckDigitIsNeverSent() {
-        assertNull(ProductLookup.retailCode(listOf("EAN-13: 4006381333932")))
-    }
-
-    @Test fun qrCodesAreNotRetailCodes() {
-        assertNull(ProductLookup.retailCode(listOf("QR: 4006381333931")))
+    @Test fun readyToShareNeedsPhotosTitlePriceAndDescription() {
+        val base = Item(photos = listOf(Photo("file:///x.jpg", 0)), title = "Lamp", description = "Nice lamp.", price = "20", status = Status.READY)
+        assertTrue(base.readyToShare())
+        assertFalse(base.copy(price = "").readyToShare())
+        assertFalse(base.copy(photos = emptyList()).readyToShare())
     }
 
     // ---- crash reports -------------------------------------------------------

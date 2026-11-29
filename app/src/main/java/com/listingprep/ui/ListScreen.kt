@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -156,13 +157,8 @@ internal fun ItemListScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     when (tab) {
-                        Tab.ACTIVE -> {
-                            OutlinedButton(onClick = { vm.mergeAll(chosen); selected = emptySet() }, enabled = idle && chosen.size >= 2) {
-                                Text("Merge")
-                            }
-                            OutlinedButton(onClick = { vm.markPostedAll(chosen); selected = emptySet() }, enabled = idle) {
-                                Text("Posted")
-                            }
+                        Tab.ACTIVE -> OutlinedButton(onClick = { vm.markPostedAll(chosen); selected = emptySet() }, enabled = idle) {
+                            Text("Posted")
                         }
                         Tab.POSTED -> {
                             OutlinedButton(onClick = { vm.markSoldAll(chosen); selected = emptySet() }, enabled = idle) {
@@ -237,25 +233,19 @@ internal fun ItemListScreen(
                     }
                 }
             }
-            if (state.modelPath == null && !state.canWrite) {
-                item {
-                    val download = state.download
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (download != null) {
-                                Text(download.label, style = MaterialTheme.typography.bodyMedium)
-                                val p = download.progress
-                                if (p != null) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
-                                else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                            } else {
-                                Text("No AI model yet", style = MaterialTheme.typography.titleSmall)
-                                Text(
-                                    "Photo grouping works now. Descriptions need the free 4.4 GB Gemma model.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                                Button(onClick = { vm.downloadModel() }, enabled = idle) { Text("Download AI model (Wi-Fi)") }
-                            }
-                        }
+            if (!state.canWrite && state.nano != null) item(key = "no-ai", contentType = "write") {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            if (state.nano in setOf(com.listingprep.ml.Nano.State.DOWNLOADING, com.listingprep.ml.Nano.State.DOWNLOADABLE)) "The phone's AI is still downloading" else "No AI to write descriptions yet",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            if (state.nano in setOf(com.listingprep.ml.Nano.State.DOWNLOADING, com.listingprep.ml.Nano.State.DOWNLOADABLE))
+                                "Android is fetching Gemini Nano by itself. Photos work now; descriptions start once it's ready."
+                            else "This phone's Gemini Nano isn't available. Turn on cloud writing with Claude in Settings.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }
@@ -263,7 +253,7 @@ internal fun ItemListScreen(
                 item {
                     Text(
                         "Tap Take photos and shoot each thing you're selling: all its angles, then Next item. " +
-                            "Already have photos? From gallery sorts them into items.",
+                            "Already have photos? From gallery turns the ones you pick into one item.",
                         Modifier.padding(vertical = 24.dp),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -279,9 +269,8 @@ internal fun ItemListScreen(
                     )
                 }
             }
-            itemsIndexed(shown, key = { _, it -> it.id }, contentType = { _, _ -> "item" }) { index, item ->
-                Column {
-                    ItemCard(
+            items(shown, key = { it.id }, contentType = { "item" }) { item ->
+                ItemCard(
                         item,
                         generating = state.generatingId == item.id,
                         onClick = { if (selecting) toggle(item.id) else onOpen(item.id) },
@@ -301,15 +290,6 @@ internal fun ItemListScreen(
                             }
                         },
                     )
-                    val next = shown.getOrNull(index + 1)
-                    if (tab == Tab.ACTIVE && next != null && !selecting) {
-                        TextButton(
-                            onClick = { vm.mergeWith(item.id, next.id) },
-                            enabled = idle,
-                            modifier = Modifier.align(Alignment.End),
-                        ) { Text("Merge with item below") }
-                    }
-                }
             }
         }
     }
@@ -348,7 +328,7 @@ internal fun ItemCard(
                 Checkbox(checked = selected, onCheckedChange = { onClick() })
             }
             val context = LocalContext.current
-            val cover = item.photos.firstOrNull()?.shown
+            val cover = item.photos.firstOrNull()?.uri
             val request = remember(cover) {
                 coil.request.ImageRequest.Builder(context).data(cover?.let(Uri::parse)).size(256).build()
             }
