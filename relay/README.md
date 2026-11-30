@@ -12,7 +12,7 @@ rate-limits senders, merges repeats of the same crash into one issue, and logs n
 ## Setup (once)
 
 1. **GitHub key** at <https://github.com/settings/personal-access-tokens/new>:
-   - Token name: `crash relay`; Expiration: 1 year
+   - Token name: `crash relay`; Expiration: *Custom*, 2 years from today
    - Repository access: *Only select repositories* → `snaplist`
    - Permissions → Repository → **Issues: Read and write** (nothing else)
    - Generate, and copy the token. Don't share it with anyone.
@@ -28,3 +28,5 @@ rate-limits senders, merges repeats of the same crash into one issue, and logs n
    The app sends to that address + `/crash`.
 
 When the key expires, make a new one and run `npx wrangler secret put GITHUB_TOKEN` again.
+GitHub also deletes a key that goes unused for a year; the relay's weekly check-in (a cron
+trigger, Mondays 06:00 UTC, one read-only call) keeps it in use even when nothing crashes.

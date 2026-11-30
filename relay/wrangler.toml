@@ -7,6 +7,10 @@ workers_dev = true
 [observability]
 enabled = false
 
+# Weekly check-in (Mondays 06:00 UTC) so GitHub never sees the key as unused (see index.js).
+[triggers]
+crons = ["0 6 * * 1"]
+
 [vars]
 GITHUB_REPO = "JackLongman12/snaplist"
 

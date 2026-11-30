@@ -97,6 +97,16 @@ export default {
     });
     return reply(created.ok ? 201 : 502);
   },
+
+  /**
+   * Weekly check-in (cron in wrangler.toml). GitHub deletes a personal access token that
+   * hasn't been used for a year, and this relay only uses it when a crash comes in. One
+   * read-only call a week keeps the key in use, so a quiet year doesn't kill crash reports.
+   */
+  async scheduled(event, env) {
+    cachedLatest = { value: null, at: 0 };
+    await latestBuild(env);
+  },
 };
 
 function valid(lines) {
