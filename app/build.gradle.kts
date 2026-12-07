@@ -83,9 +83,9 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     // Built-in camera.
-    implementation("androidx.camera:camera-camera2:1.4.1")
-    implementation("androidx.camera:camera-lifecycle:1.4.1")
-    implementation("androidx.camera:camera-view:1.4.1")
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
@@ -98,7 +98,7 @@ dependencies {
     implementation("com.google.mlkit:genai-prompt:1.0.0-beta5") // the phone's built-in Gemini Nano (AICore)
 
     // Optional cloud writing with Claude (off by default; your own Anthropic API key).
-    implementation("com.anthropic:anthropic-java:3.8.0")
+    implementation("com.anthropic:anthropic-java:3.17.0")
 }
 
 kotlin {
