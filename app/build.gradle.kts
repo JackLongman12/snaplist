@@ -83,9 +83,9 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     // Built-in camera.
-    implementation("androidx.camera:camera-camera2:1.4.1")
-    implementation("androidx.camera:camera-lifecycle:1.4.1")
-    implementation("androidx.camera:camera-view:1.4.1")
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
@@ -95,10 +95,10 @@ dependencies {
     // On-device ML: text and barcode reading, and the phone's built-in Gemini Nano.
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:barcode-scanning:17.3.0") // barcodes and QR codes, model bundled
-    implementation("com.google.mlkit:genai-prompt:1.0.0-beta5") // the phone's built-in Gemini Nano (AICore)
+    implementation("com.google.mlkit:genai-prompt:1.0.0") // the phone's built-in Gemini Nano (AICore)
 
     // Optional cloud writing with Claude (off by default; your own Anthropic API key).
-    implementation("com.anthropic:anthropic-java:3.8.0")
+    implementation("com.anthropic:anthropic-java:3.21.0")
 }
 
 kotlin {
